@@ -27,6 +27,25 @@ An endpoint requires `PermissionPolicy.For("funds.issue")` (`perm:funds.issue`).
 - `AddPermissionAuthorization` replaces only the default `IAuthorizationPolicyProvider`; any other provider already registered throws.
 - At host start, before traffic, `PermissionAuthorizationStartupCheck` throws when the policy provider was replaced later or an endpoint requires a `perm:` name the map does not declare.
 
+## Demo callers
+
+For a product with a shared public demo login: a caller holding the demo role may act only on tenants the product marks demo.
+
+```csharp
+builder.Services.AddDemoCallerCheck<MyDemoTenantLookup>(options => options.RoleName = "demo");
+
+if (!await demoCallers.MayActOnTenantAsync(user, targetTenantId, cancellationToken))
+{
+    return Results.Forbid();
+}
+```
+
+- The product implements `IDemoTenantLookup`: true, false, or null when it cannot tell. For a demo caller, false, null and a missing tenant id are refused. A caller who is not signed in is always refused. An exception from the lookup is not caught.
+- True means only that the demo limit does not apply; the product's own permission checks still run.
+- `RequireNotDemoCaller()` on a policy refuses demo callers whatever the tenant, for routes such as changing a password.
+- `IsDemoOrUnknown(user)` tells the product to mark new records demo or to send no mail.
+- Roles are read from each identity's `RoleClaimType`, ignoring case. The host does not start without a role name.
+
 ## Publish
 
 ```powershell
