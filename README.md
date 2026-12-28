@@ -45,7 +45,7 @@ if (!await demoCallers.MayActOnTenantAsync(user, targetTenantId, cancellationTok
 - `RequireNotDemoCaller()` on a policy refuses demo callers whatever the tenant, for routes such as changing a password.
 - `IsDemoOrUnknown(user)` tells the product to mark new records demo or to send no mail.
 - Roles are read on every identity from its `RoleClaimType`, `ClaimTypes.Role`, `role` and `roles`, ignoring case.
-- The host does not start with a blank role name or one with outer spaces. Registering again with another lookup or role name throws.
+- The host does not start with a blank role name or one with outer spaces. Registering again with another lookup or role name throws. Registering your own `IDemoTenantLookup` afterwards, or your own `IDemoCallerCheck` at any point, replaces the default without an error, as usual in .NET.
 
 ## Publish
 
