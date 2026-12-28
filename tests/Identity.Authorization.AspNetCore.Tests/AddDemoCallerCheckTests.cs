@@ -44,7 +44,9 @@ public class AddDemoCallerCheckTests
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
-    public async Task StartAsync_WithoutRoleName_Throws(string roleName)
+    [InlineData(" demo")]
+    [InlineData("demo ")]
+    public async Task StartAsync_WithBlankOrPaddedRoleName_Throws(string roleName)
     {
         var builder = Host.CreateEmptyApplicationBuilder(settings: null);
         builder.Services.AddDemoCallerCheck<UnknownTenantLookup>(options => options.RoleName = roleName);
@@ -67,6 +69,50 @@ public class AddDemoCallerCheckTests
         allowed.ShouldBeFalse();
     }
 
+    [Fact]
+    public void AddDemoCallerCheck_WhenRegisteredAgainWithAnotherLookup_Throws()
+    {
+        var services = new ServiceCollection().AddDemoCallerCheck<UnknownTenantLookup>(options => options.RoleName = "demo");
+
+        var failure = Should.Throw<InvalidOperationException>(
+            () => services.AddDemoCallerCheck<OtherTenantLookup>(options => options.RoleName = "demo"));
+
+        failure.Message.ShouldContain(nameof(UnknownTenantLookup));
+    }
+
+    [Fact]
+    public void AddDemoCallerCheck_WhenRegisteredAgainWithAnotherRoleName_Throws()
+    {
+        var services = new ServiceCollection().AddDemoCallerCheck<UnknownTenantLookup>(options => options.RoleName = "demo");
+
+        var failure = Should.Throw<InvalidOperationException>(
+            () => services.AddDemoCallerCheck<UnknownTenantLookup>(options => options.RoleName = "trial"));
+
+        failure.Message.ShouldContain("demo");
+    }
+
+    [Fact]
+    public void AddDemoCallerCheck_WhenAnotherLookupIsAlreadyRegistered_Throws()
+    {
+        var services = new ServiceCollection().AddScoped<IDemoTenantLookup, OtherTenantLookup>();
+
+        var failure = Should.Throw<InvalidOperationException>(
+            () => services.AddDemoCallerCheck<UnknownTenantLookup>(options => options.RoleName = "demo"));
+
+        failure.Message.ShouldContain(nameof(OtherTenantLookup));
+    }
+
+    [Fact]
+    public void AddDemoCallerCheck_WhenRegisteredAgainWithSameValues_AddsNothing()
+    {
+        var services = new ServiceCollection().AddDemoCallerCheck<UnknownTenantLookup>(options => options.RoleName = "demo");
+        var countAfterFirst = services.Count;
+
+        services.AddDemoCallerCheck<UnknownTenantLookup>(options => options.RoleName = "demo");
+
+        services.Count.ShouldBe(countAfterFirst);
+    }
+
     private static ServiceProvider BuildServices(string roleName) =>
         new ServiceCollection()
             .AddLogging()
@@ -79,6 +125,12 @@ public class AddDemoCallerCheckTests
         var authorization = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
         var policy = new AuthorizationPolicyBuilder().RequireNotDemoCaller().Build();
         return await authorization.AuthorizeAsync(user, resource: null, policy);
+    }
+
+    private sealed class OtherTenantLookup : IDemoTenantLookup
+    {
+        public Task<bool?> IsDemoAsync(Guid tenantId, CancellationToken cancellationToken) =>
+            Task.FromResult<bool?>(true);
     }
 
     private sealed class UnknownTenantLookup : IDemoTenantLookup

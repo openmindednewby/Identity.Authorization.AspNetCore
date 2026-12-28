@@ -14,9 +14,9 @@
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-    <PackageTags>authorization;permissions;roles;policy;aspnetcore;saas</PackageTags>
+    <PackageTags>authorization;permissions;roles;policy;demo;aspnetcore;saas</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <Description>ASP.NET Core wiring for the Identity.Abstractions permission model: a perm:name policy provider, permission and not-blocked authorization handlers, AddPermissionAuthorization, and a startup check that every perm:name an endpoint requires is declared.</Description>
+    <Description>ASP.NET Core wiring for the Identity.Abstractions permission model: a perm:name policy provider, permission and not-blocked authorization handlers, AddPermissionAuthorization, a startup check that every perm:name an endpoint requires is declared, and a demo-caller check that keeps a shared demo login on demo tenants.</Description>
 
     <Version>0.1.0</Version>
     <AssemblyVersion>0.1.0.0</AssemblyVersion>

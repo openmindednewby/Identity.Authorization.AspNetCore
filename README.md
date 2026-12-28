@@ -40,11 +40,12 @@ if (!await demoCallers.MayActOnTenantAsync(user, targetTenantId, cancellationTok
 }
 ```
 
-- The product implements `IDemoTenantLookup`: true, false, or null when it cannot tell. For a demo caller, false, null and a missing tenant id are refused. A caller who is not signed in is always refused. An exception from the lookup is not caught.
+- The product implements `IDemoTenantLookup`: true, false, or null when it cannot tell. For a demo caller, false, null and a missing tenant id are refused. A caller who is not signed in, or has no readable role claim, is always refused. An exception from the lookup is not caught.
 - True means only that the demo limit does not apply; the product's own permission checks still run.
 - `RequireNotDemoCaller()` on a policy refuses demo callers whatever the tenant, for routes such as changing a password.
 - `IsDemoOrUnknown(user)` tells the product to mark new records demo or to send no mail.
-- Roles are read from each identity's `RoleClaimType`, ignoring case. The host does not start without a role name.
+- Roles are read on every identity from its `RoleClaimType`, `ClaimTypes.Role`, `role` and `roles`, ignoring case.
+- The host does not start with a blank role name or one with outer spaces. Registering again with another lookup or role name throws.
 
 ## Publish
 

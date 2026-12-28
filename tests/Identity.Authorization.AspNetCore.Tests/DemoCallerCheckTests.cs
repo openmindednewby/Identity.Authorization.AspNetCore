@@ -116,6 +116,58 @@ public class DemoCallerCheckTests
         isDemo.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(ClaimTypes.Role)]
+    [InlineData("role")]
+    [InlineData("roles")]
+    [InlineData("custom-role")]
+    public async Task MayActOnTenantAsync_WhenDemoRoleIsUnderAnyRoleClaimType_RefusesRealTenant(string claimType)
+    {
+        var check = CheckFor("demo", new FixedDemoTenantLookup(answer: false));
+        var user = SignedInWith(new Claim("custom-role", "admin"), new Claim(claimType, "demo"));
+
+        var allowed = await check.MayActOnTenantAsync(user, Tenant, CancellationToken.None);
+
+        allowed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task MayActOnTenantAsync_WithoutReadableRoleClaim_RefusesEvenDemoTenant()
+    {
+        var check = CheckFor("demo", new FixedDemoTenantLookup(answer: true));
+        var user = SignedInWith(new Claim("realm_access", "demo"), new Claim("roles", " "));
+
+        var allowed = await check.MayActOnTenantAsync(user, Tenant, CancellationToken.None);
+
+        allowed.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void IsDemoOrUnknown_WithoutReadableRoleClaim_ReturnsTrue()
+    {
+        var check = CheckFor("demo", new FixedDemoTenantLookup(answer: null));
+        var user = SignedInWith(new Claim("realm_access", "admin"));
+
+        var isDemo = check.IsDemoOrUnknown(user);
+
+        isDemo.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(" demo")]
+    [InlineData("demo ")]
+    public void Constructor_WithBlankOrPaddedRoleName_Throws(string roleName)
+    {
+        var failure = Should.Throw<ArgumentException>(() => CheckFor(roleName, new FixedDemoTenantLookup(answer: null)));
+
+        failure.Message.ShouldContain(nameof(DemoCallerOptions.RoleName));
+    }
+
+    private static ClaimsPrincipal SignedInWith(params Claim[] claims) =>
+        new(new ClaimsIdentity(claims, "test", "name", "custom-role"));
+
     private static DemoCallerCheck CheckFor(string roleName, FixedDemoTenantLookup lookup) =>
         new(lookup, Options.Create(new DemoCallerOptions { RoleName = roleName }));
 }

@@ -5,6 +5,8 @@ namespace Identity.Authorization.AspNetCore;
 
 public sealed class DemoCallerCheck : IDemoCallerCheck
 {
+    private static readonly string[] CommonRoleClaimTypes = [ClaimTypes.Role, "role", "roles"];
+
     private readonly IDemoTenantLookup _tenants;
     private readonly string _roleName;
 
@@ -12,6 +14,11 @@ public sealed class DemoCallerCheck : IDemoCallerCheck
     {
         ArgumentNullException.ThrowIfNull(tenants);
         ArgumentNullException.ThrowIfNull(options);
+        if (!options.Value.HasUsableRoleName)
+        {
+            throw new ArgumentException(DemoCallerOptions.RoleNameRule, nameof(options));
+        }
+
         _tenants = tenants;
         _roleName = options.Value.RoleName;
     }
@@ -19,7 +26,8 @@ public sealed class DemoCallerCheck : IDemoCallerCheck
     public bool IsDemoOrUnknown(ClaimsPrincipal user)
     {
         ArgumentNullException.ThrowIfNull(user);
-        return !IsSignedIn(user) || HoldsDemoRole(user);
+        var roles = ReadRoles(user);
+        return IsUnknown(user, roles) || HoldsDemoRole(roles);
     }
 
     public async Task<bool> MayActOnTenantAsync(
@@ -29,12 +37,13 @@ public sealed class DemoCallerCheck : IDemoCallerCheck
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        if (!IsSignedIn(user))
+        var roles = ReadRoles(user);
+        if (IsUnknown(user, roles))
         {
             return false;
         }
 
-        if (!HoldsDemoRole(user))
+        if (!HoldsDemoRole(roles))
         {
             return true;
         }
@@ -42,11 +51,20 @@ public sealed class DemoCallerCheck : IDemoCallerCheck
         return tenantId is { } id && await _tenants.IsDemoAsync(id, cancellationToken) == true;
     }
 
-    private static bool IsSignedIn(ClaimsPrincipal user) =>
-        user.Identities.Any(identity => identity.IsAuthenticated);
-
-    private bool HoldsDemoRole(ClaimsPrincipal user) =>
+    private static List<string> ReadRoles(ClaimsPrincipal user) =>
         user.Identities
-            .SelectMany(identity => identity.FindAll(identity.RoleClaimType))
-            .Any(claim => string.Equals(claim.Value, _roleName, StringComparison.OrdinalIgnoreCase));
+            .SelectMany(identity => identity.Claims.Where(claim => IsRoleClaim(identity, claim)))
+            .Select(claim => claim.Value)
+            .Where(role => !string.IsNullOrWhiteSpace(role))
+            .ToList();
+
+    private static bool IsRoleClaim(ClaimsIdentity identity, Claim claim) =>
+        CommonRoleClaimTypes
+            .Append(identity.RoleClaimType)
+            .Contains(claim.Type, StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsUnknown(ClaimsPrincipal user, List<string> roles) =>
+        roles.Count == 0 || !user.Identities.Any(identity => identity.IsAuthenticated);
+
+    private bool HoldsDemoRole(List<string> roles) => roles.Contains(_roleName, StringComparer.OrdinalIgnoreCase);
 }
